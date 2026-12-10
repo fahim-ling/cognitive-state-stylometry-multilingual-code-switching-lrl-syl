@@ -1,6 +1,7 @@
 # Cognitive-State Stylometry & Multilingual Code-Switching in Sylheti (`syl`)
 
-**Author:** Fahim Ahmed (`fahim-ling` · [GitHub](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Ffahim-ling) · [ORCID](https://www.google.com/search?q=https%3A%2F%2Forcid.org%2F0009-0001-5383-1081))  
+**Author:** Fahim Ahmed 
+(`fahim-ling` · [GitHub](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2Ffahim-ling) · [ORCID](https://www.google.com/search?q=https%3A%2F%2Forcid.org%2F0009-0001-5383-1081))  
 **Affiliation:** Independent · [SYLHEX Research](https://sylhex-research.ai.studio/)  
 **Project Overview Page:** [https://fahim-ling.github.io/cognitive-state-stylometry-multilingual-code-switching-lrl-syl/](https://www.google.com/search?q=https%3A%2F%2Ffahim-ling.github.io%2Fcognitive-state-stylometry-multilingual-code-switching-lrl-syl%2F)  
 **Main Portal:** [https://fahim-ling.github.io/](https://www.google.com/search?q=https%3A%2F%2Ffahim-ling.github.io%2F)  
