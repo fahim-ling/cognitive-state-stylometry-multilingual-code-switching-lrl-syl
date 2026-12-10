@@ -1,3 +1,8 @@
+"""Schema validator for v1.4 cognitive-state stylometry TSV tables."""
+
+from __future__ import annotations
+
+import argparse
 import csv
 import sys
 from pathlib import Path
@@ -21,7 +26,7 @@ LANGUAGE_CODES = {
 
 SOURCE_TYPES = {"self_log", "reddit", "discord", "other"}
 
-SCHEMAS = {
+SCHEMAS: dict[str, dict] = {
     "cognitive_events": {
         "columns": [
             "Index", "Timestamp", "Participant_ID", "Sylhex_Ref_ID",
@@ -40,9 +45,9 @@ SCHEMAS = {
             "Domain_Code": OFFICIAL_DOMAINS,
             "Language_Code": LANGUAGE_CODES,
             "Physio_Cognitive_State": {
-                "Baseline", "Fatigue_Flare", "Illness_Flare",
-                "Post_Exertion_Crash", "Hyperfocus_Window",
-                "Sensory_Overload", "Executive_Freeze",
+                "Baseline", "Cognitive_Fatigue", "Acute_Physical_Strain",
+                "Post_Exertion_Depletion", "Deep_Task_Absorption",
+                "High_Sensory_Load", "Executive_Bottleneck",
             },
             "Linguistic_Level": {
                 "Phonology_Tone", "Morphology", "Syntax", "Lexicon",
@@ -84,9 +89,10 @@ SCHEMAS = {
 }
 
 
-def detect_table_type(file_path):
+def detect_table_type(file_path: Path) -> str | None:
+    """Detect whether a TSV file matches a known v1.4 schema header."""
     with open(file_path, "r", encoding="utf-8-sig", newline="") as f:
-        reader = csv.reader(f, delimiter="\t")
+        reader = csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
         header = next(reader, [])
     for table_type, schema in SCHEMAS.items():
         if header == schema["columns"]:
@@ -94,17 +100,18 @@ def detect_table_type(file_path):
     return None
 
 
-def validate_tsv(file_path, table_type):
+def validate_tsv(file_path: Path, table_type: str) -> tuple[int, list[str]]:
+    """Validate column structure, required fields, unique IDs, and closed-set enums."""
     if table_type not in SCHEMAS:
         raise ValueError(f"Unknown table type: {table_type}")
 
     schema = SCHEMAS[table_type]
-    errors = []
-    seen_ids = set()
+    errors: list[str] = []
+    seen_ids: set[str] = set()
     total_rows = 0
 
     with open(file_path, "r", encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f, delimiter="\t")
+        reader = csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
         if reader.fieldnames != schema["columns"]:
             errors.append(f"Header mismatch. Expected {len(schema['columns'])} columns.")
             return total_rows, errors
@@ -131,27 +138,60 @@ def validate_tsv(file_path, table_type):
                     continue
                 parts = raw_val.split(";") if col in schema["multi_value"] else [raw_val]
                 for part in parts:
-                    if part.strip() not in allowed_values:
-                        errors.append(f"Line {line_num}: invalid '{part.strip()}' in '{col}'")
+                    token = part.strip()
+                    if not token:
+                        errors.append(f"Line {line_num}: empty value segment in '{col}'")
+                    elif token not in allowed_values:
+                        errors.append(f"Line {line_num}: invalid '{token}' in '{col}'")
 
     return total_rows, errors
 
 
-if __name__ == "__main__":
-    if len(sys.argv) == 3:
-        targets = [(sys.argv[1], Path(sys.argv[2]))]
+def discover_tsv_files(base_dir: Path) -> list[tuple[str, Path]]:
+    """Find matching v1.4 TSV files in the repo root and data/ directory."""
+    candidates = sorted(
+        set(base_dir.glob("*.tsv")) | set((base_dir / "data").glob("*.tsv"))
+    )
+    targets: list[tuple[str, Path]] = []
+    for tsv_file in candidates:
+        detected = detect_table_type(tsv_file)
+        if detected:
+            targets.append((detected, tsv_file))
+    return targets
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Validate v1.4 cognitive-state stylometry TSV files."
+    )
+    parser.add_argument(
+        "table_type",
+        nargs="?",
+        choices=sorted(SCHEMAS.keys()),
+        help="Optional schema type (auto-detected when omitted).",
+    )
+    parser.add_argument(
+        "file_path",
+        nargs="?",
+        type=Path,
+        help="Optional path to a .tsv file.",
+    )
+    args = parser.parse_args()
+
+    if bool(args.table_type) != bool(args.file_path):
+        parser.error("Provide both <table_type> and <file_path>, or omit both for auto-discovery.")
+
+    if args.table_type and args.file_path:
+        if not args.file_path.is_file():
+            print(f"Error: file not found -> {args.file_path}")
+            return 1
+        targets = [(args.table_type, args.file_path)]
     else:
-        # Auto-detects any matching v1.4 .tsv file by its header (works with any filename)
-        here = Path(__file__).resolve().parent
-        targets = []
-        for tsv_file in sorted(here.glob("*.tsv")):
-            detected = detect_table_type(tsv_file)
-            if detected:
-                targets.append((detected, tsv_file))
+        targets = discover_tsv_files(Path(__file__).resolve().parent)
 
     if not targets:
-        print("No matching v1.4 TSV files found in this folder.")
-        sys.exit(1)
+        print("No matching v1.4 TSV files found in '.' or 'data/'. Nothing to validate yet.")
+        return 0
 
     has_errors = False
     for table_name, path in targets:
@@ -164,5 +204,8 @@ if __name__ == "__main__":
         else:
             print(" -> Passed v1.4 schema validation.")
 
-    if has_errors:
-        sys.exit(1)
+    return 1 if has_errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
